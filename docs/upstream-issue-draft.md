@@ -1,40 +1,22 @@
-# Draft: cloudflared 2026.12.0 cannot connect to ML-DSA Kestrel origins — "remote error: tls: handshake failure"
+# cloudflared 2026.12.0 fails TLS handshakes with ML-DSA-only Kestrel origins
 
-> Submission status: this file is an issue draft. No upstream issue has been submitted. The reproduction and evidence links below are pinned to reviewed commit `7232fb8ae6d59400f58feccd190a54e64b637136`.
+> Draft for review; no upstream issue has been submitted. The evidence links below are pinned to a reviewed reproduction commit.
 
-## Summary
+The official cloudflared 2026.12.0 Linux amd64 binary (Go 1.27.4) returns HTTP 502 when connecting to an ML-DSA-only Kestrel origin. Kestrel logs `no suitable signature algorithm`.
 
-**Symptoms:** cloudflared 2026.12.0 returns HTTP 502 when connecting to an ML-DSA-only ASP.NET Core Kestrel origin on Linux. The connector logs `remote error: tls: handshake failure`; Kestrel/OpenSSL logs `error:0A000076:SSL routines::no suitable signature algorithm`.
+Rebuilding the same cloudflared source with the pinned Go development commit gives a verified **HTTP 200 with `GODEBUG=tlssigalgscert=0`**. **The same rebuilt binary returns HTTP 502 with `GODEBUG=tlssigalgscert=1`.** The origin, CA and server name are unchanged across these two runs; certificate and hostname verification remain enabled. The official binary is a separate baseline.
 
-**Cause identified in the reproduction:** the Go 1.27.4-based binary advertises ML-DSA in `signature_algorithms` but omits it from `signature_algorithms_cert`. The tested OpenSSL origin rejects its ML-DSA-signed chain under those advertised constraints.
+- [Reproduction and build instructions](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/28e177f1b949301472f3aa80e413dbb8240a79cb/README.md)
+- [Test results, controls and limitations](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/28e177f1b949301472f3aa80e413dbb8240a79cb/docs/test-results.md)
+- [Sanitized handshake summary](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/28e177f1b949301472f3aa80e413dbb8240a79cb/evidence/handshake-summary.json)
 
-**Resolution demonstrated:** rebuilding the same cloudflared source with a pinned Go development commit and running it with `GODEBUG=tlssigalgscert=0` produces a verified direct connection and HTTP 200. The same rebuilt binary fails again with `tlssigalgscert=1`.
+## Tested environment (11 December 2026)
 
-## Public reproduction and evidence
-
-Repository: [cloudflared-dotnet-mldsa-gotls-issue](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue)
-
-Reproduction and evidence:
-
-- [Symptoms, cause and resolution](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/README.md)
-- [Independent Kestrel fixture](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/repro/kestrel/Program.cs)
-- [Actual cloudflared comparison script](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/repro/scripts/run-tunnel.sh)
-- [Test results and limitations](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/docs/test-results.md)
-- [Sanitized handshake summary](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/evidence/handshake-summary.json)
-- [Independent fixture validation](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/evidence/fixture-validation.json)
-
-The repository contains an independent synthetic Kestrel origin, repeatable scripts and sanitized evidence. It contains no production certificate bundles, private keys, endpoint addresses or account credentials.
-
-## Versions and scope
-
-- Official cloudflared: `2026.12.0`, Linux amd64, embedded `go1.27.4`.
 - cloudflared source used for the rebuild: `735442ba3f83806cb7e9c350d94b1b3904de1638`.
 - Go development source: `24e8bc0b481ecbe03dd253834fb1621796b4ce0c`.
 - Origin: Kestrel / ASP.NET Core 10.0.16, Linux, OpenSSL 3.5.5.
 - Certificate: ML-DSA-65 leaf signed by an ML-DSA-65 intermediate and root; TLS 1.3 only.
-- Certificate and hostname verification enabled; no alternative classical server certificate; no TLS resumption.
-
-The affected boundary is **cloudflared → .NET/OpenSSL inbound HTTPS**. It is also relevant to YARP applications hosted on Kestrel with that TLS configuration, because the handshake fails before YARP processes the HTTP request. The minimal reproduction isolates Kestrel and does not claim a separate YARP integration test or a YARP routing bug.
+- No alternative classical server certificate; TLS session resumption disabled.
 
 ## Reproduction
 
@@ -46,13 +28,11 @@ bash repro/scripts/run-local.sh
 bash repro/scripts/run-tunnel.sh --allow-public-test
 ```
 
-The last command creates short-lived Quick Tunnels to the synthetic responder only. It compares the official artifact and the two modes of the rebuilt artifact, and stops its own processes and containers afterward.
+The last command compares the official artifact and the two modes of the rebuilt artifact through short-lived Quick Tunnels to a synthetic responder. It stops its own processes and containers afterward. The fixture uses freshly generated certificates and no account credentials.
 
-## Expected behavior
+## Observed errors
 
-An ML-DSA-capable TLS client with the correct origin CA and SNI should be able to connect to this supported ML-DSA origin configuration. If the official distribution deliberately does not support that configuration, please document the limitation and the intended path to support it.
-
-## Actual behavior
+cloudflared:
 
 ```text
 Unable to reach the origin service. The service may be down or it may not be responding to traffic from cloudflared: remote error: tls: handshake failure
@@ -67,27 +47,18 @@ Interop+OpenSsl+SslException: SSL Handshake failed with OpenSSL error - SSL_ERRO
 Interop+Crypto+OpenSslCryptographicException: error:0A000076:SSL routines::no suitable signature algorithm
 ```
 
-## Controlled results
+## Cause and upstream Go change
 
-| Client / setting | Result |
-|---|---|
-| Official 2026.12.0 / Go 1.27.4 | 502; TLS handshake failure |
-| Same source, rebuilt with the pinned Go development commit; `tlssigalgscert=0` | 200; correct synthetic response |
-| Same rebuilt binary; `tlssigalgscert=1` | 502; original handshake failure returns |
-| OpenSSL restricted to `mldsa65`, CA and hostname verification enabled | Successful TLS 1.3 handshake |
-| RSA-only handshake signatures against the same origin | Handshake rejected |
-| Fixed diagnostic client with an unrelated CA | Verification rejected |
+The affected ClientHello advertises ML-DSA in `signature_algorithms` but omits it from `signature_algorithms_cert` (extension 50). The tested OpenSSL origin rejects its ML-DSA-signed chain under those constraints. [Go #82536](https://github.com/golang/go/issues/82536) documents the compatibility workaround behind this restriction. The pinned [Go development implementation](https://github.com/golang/go/blob/24e8bc0b481ecbe03dd253834fb1621796b4ce0c/src/crypto/tls/common.go#L1944-L1966) omits extension 50 under the new behavior, allowing `signature_algorithms` to apply to certificate signatures too.
 
-For the fixed cloudflared connection, the ClientHello contains the ML-DSA signature schemes and no extension 50. In legacy mode, extension 50 is present without those schemes. The packet summary does not claim to decrypt TLS 1.3 CertificateVerify.
+The captures show extension 50 absent in fixed mode and present without ML-DSA in legacy mode. TLS 1.3 CertificateVerify is encrypted; the captures were not decrypted, so its signature was not read directly from packet data. The authentication conclusion also relies on the ML-DSA-only certificate context, disabled resumption, verified connection and independent OpenSSL control.
 
-## Upstream fix versus the official cloudflared release
+The official release still embeds Go 1.27.4; updating Go or OpenSSL on the connector host does not replace its embedded Go TLS implementation. The rebuild has an additional compatibility default: the unchanged module targets `go 1.27.4`, while the new setting is declared with `Changed: 28, Old: "1"`. It therefore retains `tlssigalgscert=1` in `DefaultGODEBUG` and needs an explicit `GODEBUG=tlssigalgscert=0`. The affected official binary does not implement that setting. The development build is evidence for a resolution, not an official supported release.
 
-[Go #82536](https://github.com/golang/go/issues/82536) documents the Go 1.27 workaround. The pinned [Go development implementation](https://github.com/golang/go/blob/24e8bc0b481ecbe03dd253834fb1621796b4ce0c/src/crypto/tls/common.go#L1944-L1966) instead omits the separate certificate extension under the new behavior.
+## Scope
 
-The presence of that upstream fix does not mean it is in the official cloudflared binary. The tested release still embeds Go 1.27.4. Updating OpenSSL or Go on the connector host does not replace its embedded Go TLS implementation.
+This concerns **cloudflared → Kestrel's OpenSSL-backed inbound TLS listener**. It is relevant to YARP hosted on Kestrel at that boundary, before HTTP routing; no separate YARP integration test or outbound TLS behavior is claimed. Caddy was an optional diagnostic control and is absent from the successful direct connection. ML-KEM group-negotiation tests in #1810/#1811 concern key exchange, not this ML-DSA certificate issue. No ML-DSA authentication claim is made for the other Cloudflare TLS hops.
 
-There is also a compatibility-default detail: the unchanged cloudflared module targets `go 1.27.4`, and the new Go setting is declared with `Changed: 28, Old: "1"`. The rebuilt artifact therefore still lists `tlssigalgscert=1` in `DefaultGODEBUG`. Explicitly setting `GODEBUG=tlssigalgscert=0` is necessary in this test. That setting is not implemented by the affected official Go 1.27.4 binary.
+## Maintainer question
 
-Could the maintainers confirm the intended support for ML-DSA origin certificate chains and track incorporating the upstream correction into the official build, including the module-version compatibility default and an origin-handshake regression test?
-
-Caddy was used only as an additional diagnostic comparison with a different Go version. It is not required for the successful direct connection and is not the requested resolution. ML-KEM group-negotiation tests in #1810/#1811 address a different part of TLS.
+Is an ML-DSA-only HTTPS origin intended to be supported? If so, can cloudflared track adopting the upstream Go change and add a regression test that exercises the origin TLS handshake?
