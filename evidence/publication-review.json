@@ -1,0 +1,22 @@
+{
+  "review_date": "2026-12-11",
+  "review_stage": "Pre-publication review record; upstream issue remains a draft",
+  "included_file_types": "English documentation, independent C#/Go source, Bash/Node scripts, public artifact pins and curated text/JSON evidence",
+  "checks": {
+    "targeted_publication_pattern_scan": "PASS",
+    "original_environment_identifier_search": "PASS: no private lab identifiers found; public repository ownership is intentional",
+    "json_parsing": "PASS",
+    "relative_markdown_links": "PASS",
+    "shell_syntax": "PASS",
+    "raw_logs_captures_certificates_keys_or_binaries_in_publication_folder": "None found",
+    "private_application_source_or_deployment_configuration": "Not included",
+    "independent_fixture_runtime_validation": "PASS; see fixture-validation.json"
+  },
+  "review_points_before_publication": [
+    "Review the README, issue draft, licensing and the stated limits of the conclusions.",
+    "The MIT license applies to the original reproduction files; downloaded upstream projects retain their own licenses.",
+    "Do not add generated .work contents or original unreviewed evidence.",
+    "Before submitting the issue draft, verify its links against the reviewed public reproduction commit."
+  ],
+  "limitation": "Pattern scanning and manual review are bounded checks, not a guarantee of detecting every possible identifier."
+}

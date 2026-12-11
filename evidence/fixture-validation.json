@@ -1,0 +1,30 @@
+{
+  "validation_date": "2026-12-11",
+  "fixture": "The independent Kestrel source included in this repository",
+  "test_platform": "Linux x86-64 with Docker",
+  "origin_build": "PASS: compiled using the pinned public .NET SDK image, without third-party NuGet packages or private application code",
+  "checks": [
+    { "name": "OpenSSL restricted to mldsa65 with CA and hostname validation", "result": "PASS" },
+    { "name": "OpenSSL restricted to RSA handshake signatures", "result": "PASS: handshake rejected" },
+    { "name": "Independent Go client, tlssigalgscert=0", "result": "PASS: HTTP 200, verified_chains=1, ML-DSA public key" },
+    { "name": "Same Go client, tlssigalgscert=1", "result": "PASS: handshake rejected" },
+    { "name": "Fixed Go client with unrelated CA", "result": "PASS: certificate verification rejected" },
+    { "name": "Optional Caddy control, correct CA", "result": "PASS: HTTP 200" },
+    { "name": "Optional Caddy control, unrelated CA", "result": "PASS: HTTP 502, unknown authority" },
+    { "name": "Official cloudflared directly to Kestrel", "result": "PASS: reproduced HTTP 502 with TLS handshake failure" },
+    { "name": "Rebuilt cloudflared directly to Kestrel, tlssigalgscert=0", "result": "PASS: HTTP 200 and exact expected synthetic body" },
+    { "name": "Same rebuilt cloudflared directly to Kestrel, tlssigalgscert=1", "result": "PASS: reproduced HTTP 502 with TLS handshake failure" },
+    { "name": "Kestrel diagnostic log", "result": "PASS: reproduced error:0A000076:SSL routines::no suitable signature algorithm" },
+    { "name": "Cleanup", "result": "PASS: test origin, comparison containers and cloudflared processes stopped" }
+  ],
+  "build_coverage": {
+    "public_kestrel_source_compiled_and_run": true,
+    "public_go_client_source_compiled_and_run": true,
+    "cloudflared_test_artifact": "Reused the previously built and verified Linux artifact identified in build-manifest.json",
+    "linux_source_build_script": "Bash syntax checked; the complete Linux toolchain bootstrap was not rerun for this packaging step",
+    "original_source_build": "Pinned unpatched upstream sources were previously built on Windows, targeting Linux; relevant Go TLS and cloudflared package tests passed on that build host",
+    "separate_yarp_integration_test": false,
+    "full_cloudflared_test_and_lint_suite": false
+  },
+  "privacy": "Curated outcomes only. No raw logs, temporary tunnel addresses, container IDs, personal paths or production endpoints are included."
+}

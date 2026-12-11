@@ -1,0 +1,42 @@
+{
+  "investigation_date": "2026-12-11",
+  "scope": "cloudflared to the synthetic ML-DSA Kestrel origin",
+  "provenance": "Curated fields from original packet observations and correlated connector/origin logs. Raw packet captures are intentionally not included. The independent public fixture was subsequently validated separately.",
+  "signature_schemes": {
+    "ML-DSA-44": "0x0904",
+    "ML-DSA-65": "0x0905",
+    "ML-DSA-87": "0x0906"
+  },
+  "cases": [
+    {
+      "client": "official cloudflared 2026.12.0",
+      "go": "go1.27.4",
+      "signature_algorithms": { "extension": 13, "advertises_mldsa": true },
+      "signature_algorithms_cert": { "extension": 50, "present": true, "advertises_mldsa": false },
+      "result": "TLS handshake failure; HTTP 502 through the tunnel"
+    },
+    {
+      "client": "rebuilt cloudflared 2026.12.0 source",
+      "go_commit": "24e8bc0b481ecbe03dd253834fb1621796b4ce0c",
+      "godebug": "tlssigalgscert=0",
+      "signature_algorithms": { "extension": 13, "advertises_mldsa": true },
+      "signature_algorithms_cert": { "extension": 50, "present": false },
+      "server_hello_received": true,
+      "negotiated_key_exchange_group": "X25519MLKEM768",
+      "negotiated_key_exchange_group_id": "0x11ec",
+      "result": "HTTP 200 and expected synthetic response"
+    },
+    {
+      "client": "the same rebuilt cloudflared binary",
+      "go_commit": "24e8bc0b481ecbe03dd253834fb1621796b4ce0c",
+      "godebug": "tlssigalgscert=1",
+      "signature_algorithms": { "extension": 13, "advertises_mldsa": true },
+      "signature_algorithms_cert": { "extension": 50, "present": true, "advertises_mldsa": false },
+      "server_hello_received": false,
+      "result": "TLS handshake failure; HTTP 502 through the tunnel"
+    }
+  ],
+  "certificate_verify_decrypted": false,
+  "interpretation_limit": "The key exchange group is not a signature algorithm. ML-DSA authentication is also established by the verified connection to a single ML-DSA-key server certificate context, with no alternative classical certificate and no session resumption, plus the independent OpenSSL control.",
+  "omitted_fields": ["endpoint addresses", "ports", "hostnames", "packet timestamps", "random values", "session identifiers", "tunnel identifiers", "raw packet bytes"]
+}

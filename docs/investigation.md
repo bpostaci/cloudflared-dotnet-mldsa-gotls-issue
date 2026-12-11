@@ -1,0 +1,65 @@
+# Investigation: Go TLS client to a .NET/OpenSSL origin
+
+## The connection that fails
+
+```mermaid
+flowchart LR
+    B[HTTP client] --> E[Cloudflare edge]
+    E --> C[cloudflared connector]
+    C -->|Affected TLS handshake| K[Kestrel on Linux / OpenSSL]
+    K --> A[ASP.NET Core application or YARP]
+```
+
+The investigation concerns the **connector-to-origin** TLS handshake. The origin presents an ML-DSA-65 leaf signed by an ML-DSA-65 intermediate and root. The handshake fails before any HTTP routing or YARP forwarding is performed.
+
+The public fixture is newly written, self-contained Kestrel code. It generates disposable certificates and returns one static response. No application-specific certificate loader or original deployment code is included.
+
+## Two lists with different meanings
+
+| TLS extension | Meaning relevant to this investigation |
+|---|---|
+| `signature_algorithms` (13 / `0x000d`) | Signature schemes accepted for TLS handshake messages; also constrains certificate signatures when the separate certificate extension is absent |
+| `signature_algorithms_cert` (50 / `0x0032`) | Separate constraints on certificate signatures when this extension is present |
+
+The observed stock Go 1.27.4 ClientHello includes ML-DSA codepoints `0x0904`, `0x0905`, `0x0906` in the first list but not the second. This is not equivalent to advertising ML-DSA in both lists. OpenSSL rejects the offered chain with `no suitable signature algorithm` in the tested Kestrel configuration.
+
+Go's middlebox workaround is documented in [#82536](https://github.com/golang/go/issues/82536), with the earlier reports [#81199](https://github.com/golang/go/issues/81199) and [#82553](https://github.com/golang/go/issues/82553). The restriction was deliberate, rather than proof that the binary lacked all ML-DSA implementation code.
+
+## What changed upstream
+
+The tested Go development commit is:
+
+```text
+24e8bc0b481ecbe03dd253834fb1621796b4ce0c
+```
+
+Its [`advertisedSignatureAlgorithms`](https://github.com/golang/go/blob/24e8bc0b481ecbe03dd253834fb1621796b4ce0c/src/crypto/tls/common.go#L1944-L1966) function omits the separate certificate extension under the new behavior. The ML-DSA-capable signature list then applies to certificates too. `GODEBUG=tlssigalgscert=1` restores the older separate-list behavior.
+
+The compatibility setting is declared as [`Changed: 28, Old: "1"`](https://github.com/golang/go/blob/24e8bc0b481ecbe03dd253834fb1621796b4ce0c/src/internal/godebugs/table.go#L74). That detail matters because [cloudflared 2026.12.0 targets Go 1.27.4](https://github.com/cloudflare/cloudflared/blob/2026.12.0/go.mod). Our rebuilt artifact's build metadata still contained `DefaultGODEBUG=...,tlssigalgscert=1,...`. We explicitly used `GODEBUG=tlssigalgscert=0` for the successful test.
+
+The Cloudflared source was not patched. The Go source was not patched either; a `VERSION` metadata file identified the commit in the downloaded source archive. The build script uses `GOTOOLCHAIN=local` and invokes the selected compiler directly, avoiding an automatic return to the module's pinned older compiler.
+
+## Why an upstream fix is not yet a released cloudflared fix
+
+These are separate artifacts and release decisions:
+
+1. The Go development branch contains the new TLS behavior.
+2. A cloudflared binary contains the TLS implementation from the toolchain used to build it.
+3. The tested official release was built with Go 1.27.4, so it retained the certificate-list restriction.
+4. Rebuilding against the newer toolchain also requires handling the module-version compatibility default.
+
+Updating the host's OpenSSL or Go installation does not replace the TLS code embedded in that existing binary. We verified the direct connection with a development build; this repository does not predict an official release date or claim production qualification.
+
+## YARP scope
+
+For **YARP hosted on Kestrel on Linux**, inbound HTTPS is terminated by Kestrel's .NET TLS stack. This makes the same handshake boundary relevant to that deployment shape. [Microsoft documents](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/yarp/https-tls?view=aspnetcore-10.0) incoming server-specific TLS and outgoing `HttpClient` TLS separately.
+
+This repository reproduces the inbound Kestrel boundary. It does not load YARP, test YARP's outbound HTTPS connections, or establish a YARP routing defect. Different server hosts, TLS terminators, operating systems or certificate chains require separate verification.
+
+## ML-KEM is not ML-DSA
+
+`X25519MLKEM768` is a hybrid key-exchange group. ML-DSA authenticates signatures. A connection can use ML-KEM key exchange with a classical RSA/ECDSA certificate.
+
+[cloudflared issue #1810](https://github.com/cloudflare/cloudflared/issues/1810) and [PR #1811](https://github.com/cloudflare/cloudflared/pull/1811) concern negotiated key-exchange groups and `PostQuantumStrict`/`PostQuantumPrefer` test coverage. They do not address this ML-DSA certificate-list regression.
+
+The [optional Caddy experiment](caddy-control.md) was a comparison used to isolate the Go-version difference. It is not the primary reproduction or the demonstrated direct-connection resolution.

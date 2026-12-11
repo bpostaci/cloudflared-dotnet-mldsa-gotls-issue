@@ -1,0 +1,45 @@
+{
+  "investigation_date": "2026-12-11",
+  "cloudflared": {
+    "tag": "2026.12.0",
+    "commit": "735442ba3f83806cb7e9c350d94b1b3904de1638",
+    "official_linux_amd64_sha256": "55a73f40dfac9bee4a3bde83d8e8ff9364ba35816c4921adca949dc4fb9ba3ef",
+    "official_embedded_go_version": "go1.27.4",
+    "commit_archive_sha256": "e20d1f1d1722bd15877a0efc573b4be7e564eaae55e66de8ff0d89fbb5add93e",
+    "module_go_version": "1.27.4"
+  },
+  "go_development_toolchain": {
+    "commit": "24e8bc0b481ecbe03dd253834fb1621796b4ce0c",
+    "source_archive_sha256": "d3250cc1ccaa3e9f37975f5392567ccb89ef2a2665fbb14dabb5d3039416d6ca",
+    "version_metadata": "devel go1.28-24e8bc0b481e",
+    "source_code_patches": false,
+    "archive_metadata_note": "A VERSION file identifies the pinned commit because the source archive has no Git metadata."
+  },
+  "original_rebuilt_artifact": {
+    "version": "2026.12.0-pqc-test-go-master-24e8bc0b481e",
+    "sha256": "47bc875c580486dd599cafd520283f4e9b4bd3de4433c1db2abea175cfdbd897",
+    "build_host_os": "Windows",
+    "target": "linux/amd64",
+    "cgo_enabled": false,
+    "gofips140": "off",
+    "cloudflared_source_code_patches": false,
+    "default_godebug_contains": "tlssigalgscert=1",
+    "successful_runtime_override": "GODEBUG=tlssigalgscert=0",
+    "auto_update_disabled": true,
+    "binary_distributed_in_repository": false,
+    "rebuild_note": "This hash identifies the tested artifact, not every future rebuild. Build host and embedded build time can change the binary hash."
+  },
+  "public_fixture": {
+    "dotnet_sdk": "10.0.404",
+    "dotnet_runtime": "10.0.16",
+    "openssl": "3.5.5",
+    "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:d203e2986fa0c251d9b8b67d2b8863e1305ed2f5609b79c9fa7c5e9191b9b990",
+    "certificate_chain": "ML-DSA-65 leaf, intermediate and root"
+  },
+  "optional_caddy_control": {
+    "version": "2.11.9",
+    "embedded_go_version": "go1.27.3",
+    "public_image": "caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424"
+  },
+  "scope": "Test artifacts and behavior, not an official release or production qualification. No deployment identities or filesystem paths are included."
+}

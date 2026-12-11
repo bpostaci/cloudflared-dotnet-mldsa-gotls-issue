@@ -1,0 +1,13 @@
+{
+    admin off
+    auto_https off
+}
+http://127.0.0.1:{$CADDY_PORT} {
+    bind 127.0.0.1
+    reverse_proxy https://127.0.0.1:{$ORIGIN_PORT} {
+        transport http {
+            tls_server_name origin.example.test
+            tls_trust_pool file {$CA_FILE}
+        }
+    }
+}
