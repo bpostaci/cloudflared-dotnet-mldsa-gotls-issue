@@ -29,4 +29,4 @@ Because cloudflared's unchanged module targets Go 1.27.4, the rebuilt binary ret
 
 This concerns Kestrel's OpenSSL-backed inbound TLS, including that boundary for Kestrel-hosted YARP; no separate YARP integration test is claimed. CertificateVerify was not decrypted from captures; the authentication conclusion also relies on the verified connection and ML-DSA-only origin controls documented in the repository.
 
-Is an ML-DSA-only HTTPS origin intended to be supported? If so, can cloudflared track adopting the upstream Go change and add a regression test that exercises the origin TLS handshake?
+Please incorporate the upstream Go TLS correction and publish an official cloudflared build that resolves this ML-DSA origin handshake failure. Address the module compatibility default so the fix is active without a `GODEBUG` override, and add an origin TLS handshake regression test with certificate and hostname verification enabled.
