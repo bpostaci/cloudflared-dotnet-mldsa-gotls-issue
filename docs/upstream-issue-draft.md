@@ -1,6 +1,6 @@
 # cloudflared 2026.12.0 fails TLS handshakes with ML-DSA-only Kestrel origins
 
-> Draft for review; no upstream issue has been submitted. Evidence links are pinned to a reviewed reproduction commit.
+> Submitted on 11 December 2026 as [cloudflare/cloudflared #1827](https://github.com/cloudflare/cloudflared/issues/1827). The body below records the submitted report; evidence links are pinned to the reviewed reproduction commit.
 
 The official cloudflared 2026.12.0 Linux amd64 binary (Go 1.27.4) returns HTTP 502 when connecting to an ML-DSA-only Kestrel origin on Linux.
 

@@ -90,7 +90,7 @@ YARP uses the configured ASP.NET Core server for incoming HTTPS. For a YARP app 
 - [Symptoms, log collection and diagnosis](docs/troubleshooting.md)
 - [Observed results and what they do not prove](docs/test-results.md)
 - [Optional Caddy comparison used during diagnosis](docs/caddy-control.md)
-- [Draft cloudflared issue with reproduction and evidence links](docs/upstream-issue-draft.md)
+- [Upstream cloudflared issue #1827](https://github.com/cloudflare/cloudflared/issues/1827) and [submitted report](docs/upstream-issue-draft.md)
 - [Build provenance](evidence/build-manifest.json) and [publication/privacy notes](SECURITY.md)
 
 Caddy is an optional experimental control here, not the main deployment or the proposed permanent resolution.
