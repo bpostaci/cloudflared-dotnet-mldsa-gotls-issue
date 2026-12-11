@@ -23,9 +23,17 @@ The public fixture is newly written, self-contained Kestrel code. It generates d
 
 The observed stock Go 1.27.4 ClientHello includes ML-DSA codepoints `0x0904`, `0x0905`, `0x0906` in the first list but not the second. This is not equivalent to advertising ML-DSA in both lists. OpenSSL rejects the offered chain with `no suitable signature algorithm` in the tested Kestrel configuration.
 
-Go's middlebox workaround is documented in [#82536](https://github.com/golang/go/issues/82536), with the earlier reports [#81199](https://github.com/golang/go/issues/81199) and [#82553](https://github.com/golang/go/issues/82553). The restriction was deliberate, rather than proof that the binary lacked all ML-DSA implementation code.
+The upstream reports have distinct roles:
+
+- [Go #81199](https://github.com/golang/go/issues/81199) is the main middlebox discussion. The maintainers chose a temporary certificate-list restriction for Go 1.27 and removal of the extension for Go 1.28.
+- [Go #82536](https://github.com/golang/go/issues/82536) tracks the Go 1.27.4 workaround: retain ML-DSA in `signature_algorithms`, but omit it from `signature_algorithms_cert`.
+- [Go #82553](https://github.com/golang/go/issues/82553#issuecomment-6424773777) is a related report closed as a duplicate of those two issues.
+
+These reports explain the upstream compatibility decision; this repository demonstrates its effect on the cloudflared-to-Kestrel origin connection. The restriction was deliberate, rather than proof that the binary lacked all ML-DSA implementation code.
 
 ## What changed upstream
+
+The change is [Go commit `a28ebaf`](https://github.com/golang/go/commit/a28ebaf5c59c5b52f03ae5ce31a1058be0cdf10e), **crypto/tls: stop sending signature_algorithms_cert** ([CL 864567](https://go-review.googlesource.com/c/go/+/864567)). It references `Fixes #81199` and explicitly explains that the Go 1.27.4 workaround incorrectly tells peers that ML-DSA-signed certificates are not accepted. This change is included in the development snapshot tested here.
 
 The tested Go development commit is:
 
