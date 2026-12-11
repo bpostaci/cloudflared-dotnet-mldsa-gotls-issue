@@ -25,29 +25,9 @@ Interop+Crypto+OpenSslCryptographicException: error:0A000076:SSL routines::no su
 
 These messages are searchable symptoms, not a unique diagnosis. Check the certificate algorithms, the Go version embedded in cloudflared, and the ClientHello before attributing an unrelated TLS failure to this issue. See [how to collect and distinguish the errors](docs/troubleshooting.md).
 
-## Cause
-
-The tested **cloudflared 2026.12.0** binary embeds **Go 1.27.4**. Its ClientHello advertises ML-DSA in `signature_algorithms`, but omits it from the separate `signature_algorithms_cert` extension. The tested OpenSSL-backed Kestrel origin cannot select its ML-DSA-signed certificate chain under those advertised constraints and rejects the handshake.
-
-Go introduced that certificate-list restriction as a compatibility workaround for certain middleboxes. Parsing an ML-DSA certificate and implementing ML-DSA verification do not, by themselves, mean that the TLS client advertises acceptance of that certificate. The upstream context is [Go issue #82536](https://github.com/golang/go/issues/82536).
-
 ## Resolution demonstrated here
 
-The **same cloudflared 2026.12.0 source**, compiled with the pinned Go development commit below, connected **directly to Kestrel with certificate and hostname verification enabled**. No intermediate proxy was required.
-
-```bash
-GODEBUG=tlssigalgscert=0 .work/bin/cloudflared-fixed --no-autoupdate tunnel --help
-```
-
-The command above only displays help. The complete connection test is provided below.
-
-The new Go behavior omits `signature_algorithms_cert`; the ML-DSA-capable `signature_algorithms` list then also applies to certificate signatures. The same rebuilt binary fails again when run with `GODEBUG=tlssigalgscert=1`.
-
-**Important compatibility detail:** cloudflared's unchanged `go.mod` targets Go 1.27.4. Go's compatibility defaults therefore retain `tlssigalgscert=1` even when this source is compiled with the newer toolchain. The explicit `=0` setting is required for this test build. The official Go 1.27.4-based binary does not implement this setting; adding it to that binary does not provide the fix.
-
-This is a **development-toolchain test build**, not an official cloudflared release or a production deployment recommendation. As of the investigation date, the [latest official release was 2026.12.0](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0), with [`go 1.27.4` in its module](https://github.com/cloudflare/cloudflared/blob/2026.12.0/go.mod). A fix on Go's development branch still needs to be incorporated and tested in a cloudflared release. We do not know the maintainers' release schedule.
-
-## Observed direct-connection results
+Rebuilding the **same cloudflared 2026.12.0 source** with the pinned Go development commit gives a verified **HTTP 200** with `GODEBUG=tlssigalgscert=0`. **The same rebuilt binary returns HTTP 502 with `GODEBUG=tlssigalgscert=1`.** The origin, CA and server name are unchanged across these two runs; certificate and hostname verification remain enabled. The official release is a separate baseline:
 
 | Client | Origin connection result |
 |---|---|
@@ -57,7 +37,27 @@ This is a **development-toolchain test build**, not an official cloudflared rele
 | OpenSSL restricted to `mldsa65` | Verified TLS 1.3 handshake succeeds |
 | OpenSSL offering only RSA handshake signatures | Handshake fails against the ML-DSA-only origin |
 
+To repeat the cloudflared comparison, complete the [build steps below](#reproduce-with-the-independent-kestrel-fixture), then run:
+
+```bash
+bash repro/scripts/run-tunnel.sh --allow-public-test
+```
+
+This command checks the three cloudflared results above using temporary public Quick Tunnels. Each connector connects directly to the synthetic Kestrel origin.
+
 See [results and limitations](docs/test-results.md) and the [sanitized handshake summary](evidence/handshake-summary.json). This does not claim ML-DSA authentication on the browser-to-edge or connector-to-edge connections.
+
+## Cause
+
+The tested **cloudflared 2026.12.0** binary embeds **Go 1.27.4**. Its ClientHello advertises ML-DSA in `signature_algorithms`, but omits it from the separate `signature_algorithms_cert` extension. The tested OpenSSL-backed Kestrel origin cannot select its ML-DSA-signed certificate chain under those advertised constraints and rejects the handshake.
+
+Go introduced that certificate-list restriction as a compatibility workaround for certain middleboxes. Parsing an ML-DSA certificate and implementing ML-DSA verification do not, by themselves, mean that the TLS client advertises acceptance of that certificate. The upstream context is [Go issue #82536](https://github.com/golang/go/issues/82536).
+
+The new Go behavior omits `signature_algorithms_cert`; the ML-DSA-capable `signature_algorithms` list then also applies to certificate signatures.
+
+**Important compatibility detail:** cloudflared's unchanged `go.mod` targets Go 1.27.4. Go's compatibility defaults therefore retain `tlssigalgscert=1` even when this source is compiled with the newer toolchain. The explicit `=0` setting is required for this test build. The official Go 1.27.4-based binary does not implement this setting; adding it to that binary does not provide the fix.
+
+This is a **development-toolchain test build**, not an official cloudflared release or a production deployment recommendation. As of the investigation date, the [latest official release was 2026.12.0](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.0), with [`go 1.27.4` in its module](https://github.com/cloudflare/cloudflared/blob/2026.12.0/go.mod). A fix on Go's development branch still needs to be incorporated and tested in a cloudflared release. We do not know the maintainers' release schedule.
 
 ## Reproduce with the independent Kestrel fixture
 
