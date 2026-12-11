@@ -1,6 +1,6 @@
 # Draft: cloudflared 2026.12.0 cannot connect to ML-DSA Kestrel origins — "remote error: tls: handshake failure"
 
-> Submission status: this file is an issue draft. No upstream issue has been submitted. Pin the evidence links to the reviewed reproduction commit before submission.
+> Submission status: this file is an issue draft. No upstream issue has been submitted. The reproduction and evidence links below are pinned to reviewed commit `7232fb8ae6d59400f58feccd190a54e64b637136`.
 
 ## Summary
 
@@ -16,12 +16,12 @@ Repository: [cloudflared-dotnet-mldsa-gotls-issue](https://github.com/bpostaci/c
 
 Reproduction and evidence:
 
-- [Symptoms, cause and resolution](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/main/README.md)
-- [Independent Kestrel fixture](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/main/repro/kestrel/Program.cs)
-- [Actual cloudflared comparison script](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/main/repro/scripts/run-tunnel.sh)
-- [Test results and limitations](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/main/docs/test-results.md)
-- [Sanitized handshake summary](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/main/evidence/handshake-summary.json)
-- [Independent fixture validation](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/main/evidence/fixture-validation.json)
+- [Symptoms, cause and resolution](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/README.md)
+- [Independent Kestrel fixture](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/repro/kestrel/Program.cs)
+- [Actual cloudflared comparison script](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/repro/scripts/run-tunnel.sh)
+- [Test results and limitations](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/docs/test-results.md)
+- [Sanitized handshake summary](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/evidence/handshake-summary.json)
+- [Independent fixture validation](https://github.com/bpostaci/cloudflared-dotnet-mldsa-gotls-issue/blob/7232fb8ae6d59400f58feccd190a54e64b637136/evidence/fixture-validation.json)
 
 The repository contains an independent synthetic Kestrel origin, repeatable scripts and sanitized evidence. It contains no production certificate bundles, private keys, endpoint addresses or account credentials.
 
