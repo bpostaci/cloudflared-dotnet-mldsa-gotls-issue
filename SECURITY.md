@@ -18,4 +18,4 @@ git diff --cached --stat
 
 The scanner checks targeted credential/address/path patterns, disallowed generated artifact types, JSON syntax and relative Markdown links. It deliberately does not print matching values. It excludes `.work/` and `.git/`; those directories are not publication evidence. A passing pattern check does not guarantee that every possible identifier has been removed. Do not force-add ignored files or upload an unreviewed archive of the working directory.
 
-Preserve exact error messages when they help diagnosis, but remove request and environment metadata around them. Before submitting the issue draft, verify that its evidence links point to the reviewed public reproduction commit. Refresh those links when the supporting reproduction or evidence changes. No script creates a GitHub repository, pushes a commit, or submits an issue.
+Preserve exact error messages when they help diagnosis and remove request and environment metadata around them. Keep historical issue links pinned to the original reviewed reproduction. Publish later tests as separate sanitized records. No script creates a GitHub repository, pushes a commit, or submits an issue.

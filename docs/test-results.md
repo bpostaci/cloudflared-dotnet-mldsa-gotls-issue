@@ -1,24 +1,55 @@
 # Test results and limits
 
-The main question is whether cloudflared can authenticate and reach an **ML-DSA-only Kestrel HTTPS origin**, without an intermediate proxy and without disabling certificate verification.
+**The official [cloudflared 2026.12.2 Linux amd64 binary](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) reached the ML-DSA-65-only Kestrel origin with verification enabled.** All four GETs across two public Quick Tunnel runs returned HTTP 200. The 2026.12.0 baseline returned HTTP 502.
+
+## Quick Tunnel retest on 17 December 2026
+
+An HTTPS client on the test host requested the **public** Quick Tunnel hostname. Each request went through the Cloudflare edge and the connector to [ASP.NET Core Kestrel](../repro/kestrel/Program.cs) over verified HTTPS. We set the fixture's root CA and server name on the connector, left `GODEBUG` unset and used no intermediate proxy. The TLS 1.3 listener offered only the ML-DSA-65 server chain with session resumption disabled.
+
+| Run | First GET | Second GET | Exact body matches | Connector total requests | Connector HTTP 200 count |
+|---|---|---|---|---|---|
+| Initial retest [reported in #1827](https://github.com/cloudflare/cloudflared/issues/1827#issuecomment-7816523067) | 200 | 200 | 2/2 | 0 → 2 | 2 |
+| Fresh tunnel using the [repository script](../repro/scripts/run-tunnel.sh) with `--release-only` | 200 | 200 | 2/2 | 0 → 2 | 2 |
+
+Each run used a fresh connector and Kestrel instance. The two GETs in each run used different query strings with `Cache-Control: no-cache`. Every response matched `mldsa-origin-repro-ok\n` byte for byte, including the final newline, and included `CF-Ray` and `CF-Cache-Status: DYNAMIC`. The counters confirm two forwarded requests per run. The connector could reuse its HTTPS connection for the second request.
+
+The initial tunnel's hostname resolved after 181 seconds. In the script run we observed `NXDOMAIN` during setup, and the first HTTP 200 arrived 428 seconds after registration. Both tunnels stopped after their checks.
+
+Earlier HTTP 530 responses with Cloudflare error 1016 occurred before requests reached the connector. A separate network probe received HTTP 530 with error 1033 five seconds after the initial tunnel stopped. We excluded these probes from the counts above. All four successful requests came from the test host through the public URLs.
+
+See the [sanitized run records](../evidence/release-2026.12.2.json) and the [command to repeat the release test](../README.md#verify-the-official-release).
+
+### Separate local TLS check
+
+To inspect the ClientHello independently of tunnel DNS, we pointed each binary's `--quick-service` at the same local Kestrel fixture and supplied a trust root through `SSL_CERT_FILE`. This exercises the provisioning client. The public GETs above establish the forwarding result.
+
+| Client | `signature_algorithms` (13) | `signature_algorithms_cert` (50) | Local result |
+|---|---|---|---|
+| 2026.12.0 | Includes ML-DSA-44, 65 and 87 | Present without ML-DSA | TLS handshake failure |
+| 2026.12.2 | Includes ML-DSA-44, 65 and 87 | Absent | Verified TLS, then HTTP 404 for `POST /tunnel` |
+| 2026.12.2 with an unrelated CA | Includes ML-DSA-44, 65 and 87 | Absent | Certificate rejected with `unknown authority` |
+
+The local 404 was expected because the fixture only maps `GET /`. OpenSSL also verified the server with `mldsa65` and failed when restricted to RSA signatures. We did not decrypt TLS 1.3 `CertificateVerify`. The authentication evidence comes from the verified connection, the single server certificate and these controls.
 
 ## Tested environment
 
 | Component | Version / identity |
 |---|---|
-| Official cloudflared, Linux amd64 | 2026.12.0, embedded Go 1.27.4 |
+| Official Linux amd64 retest | 2026.12.2, Go 1.27.5 with [Cloudflare's TLS backport](https://github.com/cloudflare/cloudflared/commit/70f6284b83f502feb6e735c5998de3ddef5ff1d6) |
+| Official Linux amd64 baseline | 2026.12.0, Go 1.27.4 |
 | Rebuilt cloudflared source | Commit `735442ba3f83806cb7e9c350d94b1b3904de1638` |
 | Rebuilt Go toolchain | Development commit `24e8bc0b481ecbe03dd253834fb1621796b4ce0c` |
-| .NET / ASP.NET Core runtime | 10.0.16 |
+| Original lab .NET / ASP.NET Core runtime | 10.0.16 |
+| Public Kestrel fixture .NET / ASP.NET Core runtime | 10.0.15 |
 | Public fixture SDK | 10.0.404 |
 | Native TLS library | OpenSSL 3.5.5 |
-| Origin OS | Linux, Ubuntu 26.04.1 |
+| Original lab OS | Linux, Ubuntu 26.04.1 |
 | Certificate chain | ML-DSA-65 leaf, intermediate and root |
 | Origin TLS policy | TLS 1.3 only; session resumption disabled |
 
 See [build provenance](../evidence/build-manifest.json) for immutable source and public image identities. Versions are observations from the tested artifacts, not claims about every supported platform.
 
-## Direct cloudflared-to-Kestrel experiment
+## Original investigation on 11 December 2026
 
 | Case | Result | Interpretation |
 |---|---|---|
@@ -30,7 +61,7 @@ CA trust and server-name validation remain enabled. The root certificate, SNI, s
 
 The independent public fixture is also exercised by `run-local.sh` and `run-tunnel.sh`. Its validation record is [fixture-validation.json](../evidence/fixture-validation.json). The public fixture replaces application-specific setup from the original investigation; none of that application code or configuration is redistributed.
 
-## Controls
+### Original controls
 
 | Control | Observed result |
 |---|---|
@@ -43,7 +74,7 @@ The independent public fixture is also exercised by `run-local.sh` and `run-tunn
 
 Earlier investigation controls also found that the affected official client still failed with its certificate-verification bypass enabled. The provided reproduction scripts do not use a verification bypass.
 
-## What the packet summary establishes
+### What the original packet summary establishes
 
 [handshake-summary.json](../evidence/handshake-summary.json) is a curated extract from the original synthetic-origin packet observations, rather than a raw capture. It deliberately omits endpoints, ports, random values, session identifiers, tunnel addresses and timestamps.
 
@@ -55,7 +86,7 @@ TLS 1.3 CertificateVerify is encrypted. These captures were **not decrypted**, s
 
 `ConnectionState.CurveID` identifies key exchange. The X.509 certificate's signature algorithm identifies its issuer's signature. Neither should be mislabeled as a direct observation of the TLS CertificateVerify message.
 
-## Build and test coverage
+### Original build and test coverage
 
 The original successful Linux artifact was cross-compiled on Windows from unpatched cloudflared and Go source. The same pinned Go toolchain passed these Go TLS tests on that build host:
 
@@ -71,4 +102,4 @@ See the fixture validation record for exactly which public scripts were executed
 
 ## Limits of the conclusion
 
-This demonstrates a specific Go-to-OpenSSL certificate-advertisement interoperability issue with the stated versions and ML-DSA chain. It does not establish that all .NET/OpenSSL applications are affected, that every TLS failure has this cause, or that ML-DSA authentication is used on Cloudflare's other TLS hops. The development build is evidence for the fix, not an official supported cloudflared release.
+The release result covers the tested Linux amd64 binary and Kestrel's incoming TLS connection. Other platforms, independently compiled binaries, YARP routing and the signature algorithms on Cloudflare's other TLS connections require separate verification.

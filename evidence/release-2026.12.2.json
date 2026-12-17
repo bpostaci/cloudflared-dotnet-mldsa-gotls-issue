@@ -1,0 +1,64 @@
+{
+  "test_date": "2026-12-17",
+  "artifact": "Official cloudflared 2026.12.2 Linux amd64",
+  "build_manifest": "build-manifest.json#/verified_release",
+  "issue_comment": "https://github.com/cloudflare/cloudflared/issues/1827#issuecomment-7816523067",
+  "origin": {
+    "fixture": "ASP.NET Core Kestrel on Linux",
+    "dotnet_runtime": "10.0.15",
+    "openssl": "3.5.5",
+    "tls": "1.3",
+    "chain": "ML-DSA-65 leaf, intermediate and root",
+    "rsa_or_ecdsa_server_certificate": false,
+    "session_resumption": false,
+    "intermediate_proxy": false,
+    "certificate_and_hostname_verification": true,
+    "godebug_on_connector": "unset"
+  },
+  "public_quick_tunnel": {
+    "client": "HTTPS client on the test host using the public hostname",
+    "distinct_query_strings_per_run": true,
+    "expected_body": "mldsa-origin-repro-ok\n",
+    "runs": [
+      {
+        "name": "Initial retest reported to Cloudflare",
+        "dns_wait_seconds": 181,
+        "requests": [
+          { "get": 1, "http_status": 200, "exact_body_match": true, "cf_ray_present": true, "cf_cache_status": "DYNAMIC" },
+          { "get": 2, "http_status": 200, "exact_body_match": true, "cf_ray_present": true, "cf_cache_status": "DYNAMIC" }
+        ],
+        "connector_metrics": {
+          "cloudflared_tunnel_total_requests": { "before": 0, "after": 2 },
+          "cloudflared_tunnel_response_by_code": { "status_code": "200", "after": 2 }
+        }
+      },
+      {
+        "name": "Independent run of the repository script",
+        "command": "bash repro/scripts/run-tunnel.sh --allow-public-test --release-only",
+        "registration_to_first_http_200_seconds": 428,
+        "requests": [
+          { "get": 1, "http_status": 200, "exact_body_match": true, "cf_ray_present": true, "cf_cache_status": "DYNAMIC" },
+          { "get": 2, "http_status": 200, "exact_body_match": true, "cf_ray_present": true, "cf_cache_status": "DYNAMIC" }
+        ],
+        "connector_metrics": {
+          "cloudflared_tunnel_total_requests": { "before": 0, "after": 2 },
+          "cloudflared_tunnel_response_by_code": { "status_code": "200", "after": 2 }
+        }
+      }
+    ],
+    "excluded_probes": [
+      { "http_status": 530, "cloudflare_error": 1016, "context": "Temporary hostname unavailable before forwarding" },
+      { "http_status": 530, "cloudflare_error": 1033, "context": "Separate network probe five seconds after shutdown" }
+    ]
+  },
+  "separate_local_checks": {
+    "client_hello_source": "Quick Tunnel provisioning client pointed at the local HTTPS fixture via --quick-service",
+    "signature_algorithms_mldsa": ["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"],
+    "signature_algorithms_cert_present": false,
+    "trusted_ca": "Verified TLS followed by HTTP 404 for the unmapped POST /tunnel route",
+    "unrelated_ca": "Certificate rejected with unknown authority",
+    "openssl_mldsa65": "Verified",
+    "openssl_rsa_only": "Handshake rejected",
+    "certificate_verify_decrypted": false
+  }
+}

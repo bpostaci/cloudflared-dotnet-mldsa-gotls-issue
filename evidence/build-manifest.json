@@ -1,5 +1,16 @@
 {
   "investigation_date": "2026-12-11",
+  "verified_release": {
+    "test_date": "2026-12-17",
+    "tag": "2026.12.2",
+    "asset": "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/cloudflared-linux-amd64",
+    "official_linux_amd64_sha256": "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2",
+    "official_embedded_go_version": "go1.27.5",
+    "embedded_vcs_revision": "73fc76dfd2d2af8e9714d0b31fbb81b95e4f40df",
+    "cloudflared_backport": "70f6284b83f502feb6e735c5998de3ddef5ff1d6",
+    "upstream_go_change": "a28ebaf5c59c5b52f03ae5ce31a1058be0cdf10e",
+    "results": "release-2026.12.2.json"
+  },
   "cloudflared": {
     "tag": "2026.12.0",
     "commit": "735442ba3f83806cb7e9c350d94b1b3904de1638",
@@ -31,7 +42,7 @@
   },
   "public_fixture": {
     "dotnet_sdk": "10.0.404",
-    "dotnet_runtime": "10.0.16",
+    "dotnet_runtime": "10.0.15",
     "openssl": "3.5.5",
     "sdk_image": "mcr.microsoft.com/dotnet/sdk@sha256:d203e2986fa0c251d9b8b67d2b8863e1305ed2f5609b79c9fa7c5e9191b9b990",
     "certificate_chain": "ML-DSA-65 leaf, intermediate and root"
@@ -41,5 +52,5 @@
     "embedded_go_version": "go1.27.3",
     "public_image": "caddy@sha256:fc9cbc100585871d18d4e451cca7021785c90a7006087427ae5ceb3e4efe6424"
   },
-  "scope": "Test artifacts and behavior, not an official release or production qualification. No deployment identities or filesystem paths are included."
+  "scope": "The cloudflared entry describes the original baseline. The verified_release entry identifies the official binary tested on the public fixture in December 2026."
 }

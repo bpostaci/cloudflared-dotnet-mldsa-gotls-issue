@@ -1,16 +1,16 @@
 # Investigation: Go TLS client to a .NET/OpenSSL origin
 
-## The connection that fails
+## The connection under test
 
 ```mermaid
 flowchart LR
     B[HTTP client] --> E[Cloudflare edge]
     E --> C[cloudflared connector]
-    C -->|Affected TLS handshake| K[Kestrel on Linux / OpenSSL]
+    C -->|Origin TLS handshake| K[Kestrel on Linux / OpenSSL]
     K --> A[ASP.NET Core application or YARP]
 ```
 
-The investigation concerns the **connector-to-origin** TLS handshake. The origin presents an ML-DSA-65 leaf signed by an ML-DSA-65 intermediate and root. The handshake fails before any HTTP routing or YARP forwarding is performed.
+The investigation concerns the **connector-to-origin** TLS handshake. The origin presents an ML-DSA-65 leaf signed by an ML-DSA-65 intermediate and root. With 2026.12.0 the handshake failed before HTTP routing. With 2026.12.2 the same scenario yielded [four verified HTTP 200 responses across two runs](test-results.md#quick-tunnel-retest-on-17-december-2026).
 
 The public fixture is newly written, self-contained Kestrel code. It generates disposable certificates and returns one static response. No application-specific certificate loader or original deployment code is included.
 
@@ -47,16 +47,11 @@ The compatibility setting is declared as [`Changed: 28, Old: "1"`](https://githu
 
 The Cloudflared source was not patched. The Go source was not patched either; a `VERSION` metadata file identified the commit in the downloaded source archive. The build script uses `GOTOOLCHAIN=local` and invokes the selected compiler directly, avoiding an automatic return to the module's pinned older compiler.
 
-## Why an upstream fix is not yet a released cloudflared fix
+## How the fix shipped in cloudflared 2026.12.2
 
-These are separate artifacts and release decisions:
+For [cloudflared #1827](https://github.com/cloudflare/cloudflared/issues/1827), Cloudflare [backported the Go change in TUN-11701](https://github.com/cloudflare/cloudflared/commit/70f6284b83f502feb6e735c5998de3ddef5ff1d6). The [official release](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) we tested embeds Go 1.27.5 with the patch. Our local ClientHello check found that the official binary omitted extension 50 with `GODEBUG` unset.
 
-1. The Go development branch contains the new TLS behavior.
-2. A cloudflared binary contains the TLS implementation from the toolchain used to build it.
-3. The tested official release was built with Go 1.27.4, so it retained the certificate-list restriction.
-4. Rebuilding against the newer toolchain also requires handling the module-version compatibility default.
-
-Updating the host's OpenSSL or Go installation does not replace the TLS code embedded in that existing binary. We verified the direct connection with a development build; this repository does not predict an official release date or claim production qualification.
+The patch matters when comparing binaries. A build made with unmodified Go 1.27.5 can report the same Go version. Check the [release artifact and SHA-256](../evidence/build-manifest.json) when repeating the test. Updating Go on the host leaves the TLS implementation embedded in an existing connector unchanged.
 
 ## YARP scope
 

@@ -11,7 +11,7 @@
     { "name": "Fixed Go client with unrelated CA", "result": "PASS: certificate verification rejected" },
     { "name": "Optional Caddy control, correct CA", "result": "PASS: HTTP 200" },
     { "name": "Optional Caddy control, unrelated CA", "result": "PASS: HTTP 502, unknown authority" },
-    { "name": "Official cloudflared directly to Kestrel", "result": "PASS: reproduced HTTP 502 with TLS handshake failure" },
+    { "name": "Official cloudflared 2026.12.0 directly to Kestrel", "result": "PASS: reproduced HTTP 502 with TLS handshake failure" },
     { "name": "Rebuilt cloudflared directly to Kestrel, tlssigalgscert=0", "result": "PASS: HTTP 200 and exact expected synthetic body" },
     { "name": "Same rebuilt cloudflared directly to Kestrel, tlssigalgscert=1", "result": "PASS: reproduced HTTP 502 with TLS handshake failure" },
     { "name": "Kestrel diagnostic log", "result": "PASS: reproduced error:0A000076:SSL routines::no suitable signature algorithm" },

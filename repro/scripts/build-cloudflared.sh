@@ -11,16 +11,6 @@ unset GOEXPERIMENT GODEBUG GOFLAGS
 export GOMAXPROCS=${GOMAXPROCS:-2}
 export GOCACHE="$WORK_DIR/go-cache" GOMODCACHE="$WORK_DIR/go-mod-cache" GOPATH="$WORK_DIR/go-path"
 
-download() {
-  local url=$1 destination=$2 checksum=$3
-  if ! test -f "$destination"; then
-    curl --fail --location --retry 2 --connect-timeout 15 --max-time 300 "$url" -o "$destination.partial"
-    printf '%s  %s\n' "$checksum" "$destination.partial" | sha256sum -c -
-    mv "$destination.partial" "$destination"
-  fi
-  printf '%s  %s\n' "$checksum" "$destination" | sha256sum -c -
-}
-
 download "https://go.dev/dl/$BOOTSTRAP_VERSION.linux-amd64.tar.gz" \
   "$WORK_DIR/downloads/bootstrap.tar.gz" "$BOOTSTRAP_SHA256"
 download "https://codeload.github.com/golang/go/tar.gz/$GO_COMMIT" \

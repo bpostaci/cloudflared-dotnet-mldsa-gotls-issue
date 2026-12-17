@@ -1,5 +1,7 @@
 # Symptoms, log collection and diagnosis
 
+For this ML-DSA-only Kestrel failure, the [official cloudflared 2026.12.2 Linux amd64 release](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) restored verified HTTPS with `GODEBUG` unset. Keep the origin CA and hostname checks enabled. [Repeat the release test](../README.md#verify-the-official-release) to compare with the reported result.
+
 ## Start with the connector error
 
 A browser's 502 does not identify the failed TLS hop. Inspect the **local cloudflared connector** log. The observed error text was:
@@ -56,15 +58,21 @@ Enable verbose diagnostics only for the intended investigation. In a Kestrel-hos
 3. Check CA trust and SNI/hostname independently. An `unknown authority`, expiry, or hostname error is not the same failure. The reproduction keeps CA and hostname verification enabled.
 4. Verify the origin with OpenSSL restricted to ML-DSA. `run-local.sh` performs this inside the pinned public SDK image, so it does not depend on the host's OpenSSL version.
 5. Compare the two ClientHello extensions. For the affected Go 1.27.4 build, ML-DSA appears in extension 13 and is absent from extension 50. With the demonstrated fix enabled, extension 50 is omitted entirely.
-6. Confirm the same-origin A/B result: the rebuilt binary with `tlssigalgscert=0` succeeds; the same binary with `tlssigalgscert=1` fails.
+6. Repeat the request through the public tunnel. Verify the exact response body and the increase in the connector's request and HTTP 200 counters. The original rebuild comparison is optional.
 
-`502`, `SSL_ERROR_SSL` and `handshake failure` are broad errors. Even `no suitable signature algorithm` can have other causes. The version, certificate and A/B evidence together identify this particular interoperability problem.
+`502`, `SSL_ERROR_SSL` and `handshake failure` are broad errors. Even `no suitable signature algorithm` can have other causes. The version, certificate and ClientHello evidence together identify this particular interoperability problem.
+
+## Quick Tunnel HTTP 530 during setup or shutdown
+
+In the [release retest](test-results.md#quick-tunnel-retest-on-17-december-2026), DNS took 181 seconds to resolve. Keep the same tunnel running while the temporary hostname becomes available. Early 530/1016 responses left the connector request counter at zero. A 530/1033 response came after shutdown. Neither probe reached Kestrel. For the affected 502 case, the connector logged `remote error: tls: handshake failure`.
+
+Cloudflare [acknowledged delays in publishing Quick Tunnel DNS records](https://github.com/cloudflare/cloudflared/issues/1835#issuecomment-7813088295). The script waits up to ten minutes for the temporary name and route. If the resolver still returns `NXDOMAIN` when that window expires, the origin handshake remains untested. The script reports an origin 502 immediately.
 
 ## Common misleading clues
 
 - `X25519MLKEM768` describes **key exchange**, not the server's signature algorithm. It does not prove ML-DSA authentication.
 - An ML-DSA-capable X.509 parser does not prove that TLS advertises ML-DSA certificate acceptance.
 - Disabling certificate verification did not repair the affected stock client in the original controls. The server rejects the advertised signature constraints before that client-side trust check can help.
-- A new Go toolchain alone is insufficient for the unchanged cloudflared module in this test: its compatibility default remains `tlssigalgscert=1`. The new toolchain must also run with `GODEBUG=tlssigalgscert=0`.
+- Only the original development rebuild needed `GODEBUG=tlssigalgscert=0`. The 2026.12.0 official binary does not implement the setting, and the tested 2026.12.2 release works with it unset.
 
 For a report, share the exact error strings, versions, synthetic certificate algorithms, sanitized result table and ClientHello extension summary. Do not attach private keys, production PFX files, unreviewed packet captures or full tunnel logs.

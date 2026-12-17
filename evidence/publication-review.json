@@ -1,6 +1,6 @@
 {
   "review_date": "2026-12-11",
-  "review_stage": "Pre-publication review record; upstream issue remains a draft",
+  "review_stage": "Historical pre-publication review of the original reproduction on 11 December 2026",
   "included_file_types": "English documentation, independent C#/Go source, Bash/Node scripts, public artifact pins and curated text/JSON evidence",
   "checks": {
     "targeted_publication_pattern_scan": "PASS",

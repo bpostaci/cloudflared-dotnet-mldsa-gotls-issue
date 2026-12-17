@@ -18,6 +18,16 @@ require_linux() {
   test "$(uname -m)" = x86_64 || { echo 'The pinned binaries target Linux x86-64.' >&2; exit 2; }
 }
 
+download() {
+  local url=$1 destination=$2 checksum=$3
+  if ! test -f "$destination"; then
+    curl -q --fail --location --retry 2 --connect-timeout 15 --max-time 300 "$url" -o "$destination.partial"
+    printf '%s  %s\n' "$checksum" "$destination.partial" | sha256sum -c -
+    mv "$destination.partial" "$destination"
+  fi
+  printf '%s  %s\n' "$checksum" "$destination" | sha256sum -c -
+}
+
 cleanup() {
   if test -n "$TUNNEL_PID"; then
     kill "$TUNNEL_PID" 2>/dev/null || true

@@ -1,4 +1,15 @@
-Investigation date: 2026-12-11
+Release verification: 2026-12-17
+  official cloudflared 2026.12.2 Linux amd64 / Go 1.27.5 with Cloudflare's TLS patch
+  ASP.NET Core Kestrel 10.0.15 / OpenSSL 3.5.5 / TLS 1.3 / ML-DSA-65 only
+  GODEBUG unset, origin CA and hostname verification enabled, no intermediate proxy
+  Initial Quick Tunnel retest: HTTP 200, HTTP 200
+  New tunnel via run-tunnel.sh --allow-public-test --release-only: HTTP 200, HTTP 200
+  All four responses: exact body "mldsa-origin-repro-ok\n", CF-Ray present, CF-Cache-Status DYNAMIC
+  cloudflared_tunnel_total_requests: 0 to 2 per run
+  cloudflared_tunnel_response_by_code{status_code="200"}: 2 at completion per run
+  See release-2026.12.2.json for DNS timing, excluded probes and local controls.
+
+Original investigation: 2026-12-11
 Scope: cloudflared -> Kestrel / .NET OpenSSL origin, ML-DSA-65 certificate chain
 
 These are curated outcomes and exact error-message excerpts, not a raw log dump.
@@ -9,7 +20,7 @@ Direct origin connection through actual cloudflared
   rebuilt with pinned Go development commit, =0:   HTTP 200, expected synthetic body
   same rebuilt binary, tlssigalgscert=1:           HTTP 502
 
-The successful setting is GODEBUG=tlssigalgscert=0.
+The original development rebuild succeeded with GODEBUG=tlssigalgscert=0.
 Certificate and hostname validation remained enabled.
 
 Cloudflared error (surrounding metadata omitted):
