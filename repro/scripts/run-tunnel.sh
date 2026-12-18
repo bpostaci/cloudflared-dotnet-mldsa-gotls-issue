@@ -2,14 +2,28 @@
 # Opens temporary public Quick Tunnels to the synthetic responder only.
 set -euo pipefail
 source "$(dirname "$0")/common.sh"
-if [[ ${1:-} != --allow-public-test || ( $# != 1 && ( $# != 2 || ${2:-} != --release-only ) ) ]]; then
-  echo 'Usage: run-tunnel.sh --allow-public-test [--release-only]' >&2
+usage() {
+  echo 'Usage: run-tunnel.sh --allow-public-test [--release-only | --pq [--kestrel-hybrid-only]]' >&2
   echo 'This temporarily exposes only the synthetic fixture response through Quick Tunnels.' >&2
   exit 2
+}
+[[ ${1:-} == --allow-public-test ]] || usage
+shift
+group_policy=default
+case $# in
+  0) ;;
+  1) [[ $1 == --release-only || $1 == --pq ]] || usage ;;
+  2) [[ $1 == --pq && $2 == --kestrel-hybrid-only ]] || usage
+     group_policy=hybrid-only ;;
+  *) usage ;;
+esac
+pq_flags=()
+if [[ ${1:-} == --pq ]]; then
+  pq_flags=(--pq --proxy-keepalive-timeout 2s)
 fi
 require_linux
 for tool in curl getent cmp sha256sum; do command -v "$tool" >/dev/null; done
-if [[ ${2:-} == --release-only ]]; then
+if (( $# > 0 )); then
   variants=(release)
   mkdir -p "$WORK_DIR/bin"
   release="$WORK_DIR/bin/cloudflared-$CLOUDFLARED_RETEST_VERSION"
@@ -25,11 +39,26 @@ fi
 
 read_metrics() {
   curl -q -fsS --noproxy '*' --max-time 5 "http://$metrics" >"$RUN_DIR/$1.metrics"
+  if (( ${#pq_flags[@]} )); then
+    # The metric identifies the Edge leaf key and group, not the origin handshake.
+    awk '
+      /^cloudflared_tunnel_connection_tls_info\{/ && $NF == 1 {
+        active++
+        if ($0 !~ /key_exchange="X25519MLKEM768"/ || $0 !~ /signature_algorithm="ML-DSA-44"/) bad++
+      }
+      END { exit (active == 0 || bad > 0) }
+    ' "$RUN_DIR/$1.metrics" || {
+      echo 'FAIL: expected X25519MLKEM768 and an ML-DSA-44 leaf on every active Edge connection.' >&2
+      return 1
+    }
+    echo "PASS Edge ($1): X25519MLKEM768 and ML-DSA-44 leaf."
+  fi
 }
 
 trap cleanup EXIT
-start_origin
+start_origin "$group_policy"
 openssl_controls
+if (( ${#pq_flags[@]} )); then check_x25519_control "$group_policy"; fi
 mkdir "$RUN_DIR/home"
 for variant in "${variants[@]}"; do
   binary="$WORK_DIR/bin/cloudflared-fixed"
@@ -44,6 +73,7 @@ for variant in "${variants[@]}"; do
   esac
   # Start with a clean environment so the official binaries inherit no TLS overrides.
   env -i HOME="$RUN_DIR/home" PATH="$PATH" "${settings[@]}" "$binary" --no-autoupdate tunnel --no-prechecks --protocol http2 \
+    "${pq_flags[@]}" \
     --url "https://127.0.0.1:$ORIGIN_PORT" --origin-server-name origin.example.test \
     --origin-ca-pool "$RUN_DIR/certs/root.pem" --metrics 127.0.0.1:0 --loglevel info \
     >"$RUN_DIR/tunnel-$variant.log" 2>&1 &
@@ -88,6 +118,8 @@ for variant in "${variants[@]}"; do
       grep -q 'remote error: tls: handshake failure' "$RUN_DIR/tunnel-$variant.log"
     fi
     printf 'PASS cloudflared -> Kestrel: %s GET %d HTTP %s\n' "$variant" "$n" "$status"
+    # Give the two-second origin idle timeout a chance to expire between GETs.
+    if (( ${#pq_flags[@]} && n == 1 )); then sleep 5; fi
     n=$((n+1))
   done
   if [[ $variant == release ]]; then

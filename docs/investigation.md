@@ -59,9 +59,11 @@ For **YARP hosted on Kestrel on Linux**, inbound HTTPS is terminated by Kestrel'
 
 This repository reproduces the inbound Kestrel boundary. It does not load YARP, test YARP's outbound HTTPS connections, or establish a YARP routing defect. Different server hosts, TLS terminators, operating systems or certificate chains require separate verification.
 
-## ML-KEM is not ML-DSA
+## Key exchange and server authentication
 
-`X25519MLKEM768` is a hybrid key-exchange group. ML-DSA authenticates signatures. A connection can use ML-KEM key exchange with a classical RSA/ECDSA certificate.
+Our [`--pq` Quick Tunnel tests](pq-quick-tunnel.md) measured these properties independently. The default Kestrel listener authenticated with ML-DSA-65 even when a control client offered only X25519. Restricting the listener's OpenSSL groups to `X25519MLKEM768` rejected that client.
+
+`X25519MLKEM768` combines X25519 and ML-KEM-768 for key exchange. ML-DSA provides digital signatures. A connection can also use hybrid key exchange with a classical RSA or ECDSA certificate.
 
 [cloudflared issue #1810](https://github.com/cloudflare/cloudflared/issues/1810) and [PR #1811](https://github.com/cloudflare/cloudflared/pull/1811) concern negotiated key-exchange groups and `PostQuantumStrict`/`PostQuantumPrefer` test coverage. They do not address this ML-DSA certificate-list regression.
 

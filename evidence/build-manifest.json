@@ -9,7 +9,9 @@
     "embedded_vcs_revision": "73fc76dfd2d2af8e9714d0b31fbb81b95e4f40df",
     "cloudflared_backport": "70f6284b83f502feb6e735c5998de3ddef5ff1d6",
     "upstream_go_change": "a28ebaf5c59c5b52f03ae5ce31a1058be0cdf10e",
-    "results": "release-2026.12.2.json"
+    "results": "release-2026.12.2.json",
+    "pq_results": "pq-2026.12.2.json",
+    "kestrel_openssl_config": "../repro/kestrel/pqonly.cnf"
   },
   "cloudflared": {
     "tag": "2026.12.0",

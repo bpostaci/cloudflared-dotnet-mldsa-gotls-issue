@@ -1,0 +1,256 @@
+{
+  "binary": "cloudflared 2026.12.2 Linux amd64",
+  "sha256": "758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2",
+  "test_date": "2026-12-17",
+  "mode": "Quick Tunnel --pq --protocol http2",
+  "origin": "ASP.NET Core Kestrel 10.0.15 / OpenSSL 3.5.5, single ML-DSA-65 server chain, TLS 1.3 without resumption, CA and server name verification enabled",
+  "legend": {
+    "0x0904": "ML-DSA-44",
+    "0x0905": "ML-DSA-65",
+    "0x0403": "ECDSA P-256 SHA-256",
+    "0x11ec": "X25519MLKEM768"
+  },
+  "runs": [
+    {
+      "policy": "default",
+      "edge": {
+        "offered_groups": [
+          [
+            "X25519MLKEM768"
+          ]
+        ],
+        "negotiated": [
+          {
+            "tls": "1.3",
+            "group": "X25519MLKEM768",
+            "group_id": "0x11ec",
+            "share_bytes": 1120,
+            "psk_selected": false,
+            "mldsa_server_signature_ids_same_second": []
+          }
+        ]
+      },
+      "origin": {
+        "offered_groups": [
+          [
+            "X25519MLKEM768",
+            "SecP256r1MLKEM768",
+            "SecP384r1MLKEM1024",
+            "0x6399",
+            "0xfe31",
+            "0xfe32",
+            "P-384",
+            "P-521",
+            "X25519",
+            "P-256"
+          ],
+          [
+            "X25519MLKEM768",
+            "SecP256r1MLKEM768",
+            "SecP384r1MLKEM1024",
+            "0x6399",
+            "0xfe31",
+            "0xfe32",
+            "P-384",
+            "P-521",
+            "X25519",
+            "P-256"
+          ]
+        ],
+        "negotiated": [
+          {
+            "tls": "1.3",
+            "group": "X25519MLKEM768",
+            "group_id": "0x11ec",
+            "share_bytes": 1120,
+            "psk_selected": false,
+            "mldsa_server_signature_ids_same_second": [
+              "0x0905"
+            ]
+          },
+          {
+            "tls": "1.3",
+            "group": "X25519MLKEM768",
+            "group_id": "0x11ec",
+            "share_bytes": 1120,
+            "psk_selected": false,
+            "mldsa_server_signature_ids_same_second": [
+              "0x0905"
+            ]
+          }
+        ]
+      },
+      "server_signature_codes_in_order": [
+        "0x0905",
+        "0x0905"
+      ],
+      "signature_observer_start": "after edge registration and before public requests",
+      "openssl_controls": {
+        "mldsa65_hybrid_verified": true,
+        "rsa_only_rejected": true,
+        "x25519_only_verified": true,
+        "x25519_only_rejected": false
+      },
+      "before": {
+        "registered_edge": [
+          {
+            "group": "X25519MLKEM768",
+            "leaf_key": "ML-DSA-44"
+          }
+        ],
+        "requests": 0,
+        "http_200": null
+      },
+      "after": {
+        "registered_edge": [
+          {
+            "group": "X25519MLKEM768",
+            "leaf_key": "ML-DSA-44"
+          }
+        ],
+        "requests": 2,
+        "http_200": 2
+      },
+      "public_requests": [
+        {
+          "http_status": 200,
+          "exact_body_match": true,
+          "cf_ray_present": true,
+          "dynamic": true
+        },
+        {
+          "http_status": 200,
+          "exact_body_match": true,
+          "cf_ray_present": true,
+          "dynamic": true
+        }
+      ],
+      "completed": true,
+      "seconds_from_registration_checks_to_first_200": 365
+    },
+    {
+      "policy": "hybrid_only",
+      "edge": {
+        "offered_groups": [
+          [
+            "X25519MLKEM768"
+          ]
+        ],
+        "negotiated": [
+          {
+            "tls": "1.3",
+            "group": "X25519MLKEM768",
+            "group_id": "0x11ec",
+            "share_bytes": 1120,
+            "psk_selected": false,
+            "mldsa_server_signature_ids_same_second": [
+              "0x0904"
+            ]
+          }
+        ]
+      },
+      "origin": {
+        "offered_groups": [
+          [
+            "X25519MLKEM768",
+            "SecP256r1MLKEM768",
+            "SecP384r1MLKEM1024",
+            "0x6399",
+            "0xfe31",
+            "0xfe32",
+            "P-384",
+            "P-521",
+            "X25519",
+            "P-256"
+          ],
+          [
+            "X25519MLKEM768",
+            "SecP256r1MLKEM768",
+            "SecP384r1MLKEM1024",
+            "0x6399",
+            "0xfe31",
+            "0xfe32",
+            "P-384",
+            "P-521",
+            "X25519",
+            "P-256"
+          ]
+        ],
+        "negotiated": [
+          {
+            "tls": "1.3",
+            "group": "X25519MLKEM768",
+            "group_id": "0x11ec",
+            "share_bytes": 1120,
+            "psk_selected": false,
+            "mldsa_server_signature_ids_same_second": [
+              "0x0905"
+            ]
+          },
+          {
+            "tls": "1.3",
+            "group": "X25519MLKEM768",
+            "group_id": "0x11ec",
+            "share_bytes": 1120,
+            "psk_selected": false,
+            "mldsa_server_signature_ids_same_second": [
+              "0x0905"
+            ]
+          }
+        ]
+      },
+      "server_signature_codes_in_order": [
+        "0x0403",
+        "0x0403",
+        "0x0904",
+        "0x0905",
+        "0x0905"
+      ],
+      "signature_observer_start": "before connector startup",
+      "openssl_controls": {
+        "mldsa65_hybrid_verified": true,
+        "rsa_only_rejected": true,
+        "x25519_only_verified": false,
+        "x25519_only_rejected": true
+      },
+      "before": {
+        "registered_edge": [
+          {
+            "group": "X25519MLKEM768",
+            "leaf_key": "ML-DSA-44"
+          }
+        ],
+        "requests": 0,
+        "http_200": null
+      },
+      "after": {
+        "registered_edge": [
+          {
+            "group": "X25519MLKEM768",
+            "leaf_key": "ML-DSA-44"
+          }
+        ],
+        "requests": 2,
+        "http_200": 2
+      },
+      "public_requests": [
+        {
+          "http_status": 200,
+          "exact_body_match": true,
+          "cf_ray_present": true,
+          "dynamic": true
+        },
+        {
+          "http_status": 200,
+          "exact_body_match": true,
+          "cf_ray_present": true,
+          "dynamic": true
+        }
+      ],
+      "completed": true,
+      "seconds_from_registration_checks_to_first_200": 172
+    }
+  ],
+  "context": "Each run used a separate public Quick Tunnel and two GETs. Identifiers and packet contents are omitted. The origin idle timeout was two seconds and GETs were spaced five seconds apart.",
+  "measurements": "The Edge metric reports the leaf key. Signature IDs are filtered to the TLS 1.3 server certificate check in the connector. The initial Edge registration in the default run predates the corrected signature observation. The two ECDSA events at startup in the second run precede the ML-DSA-44 tunnel session."
+}

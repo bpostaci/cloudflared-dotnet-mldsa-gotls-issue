@@ -42,6 +42,16 @@ cleanup() {
 
 start_origin() {
   require_linux
+  local openssl_options=()
+  case "${1:-default}" in
+    default) ;;
+    hybrid-only)
+      local config="$ROOT/repro/kestrel/pqonly.cnf"
+      test -r "$config" || { echo 'Missing Kestrel OpenSSL configuration.' >&2; return 1; }
+      openssl_options=(-v "$config:/etc/pqonly.cnf:ro" -e OPENSSL_CONF=/etc/pqonly.cnf)
+      ;;
+    *) echo 'Unknown Kestrel group policy.' >&2; return 2 ;;
+  esac
   command -v docker >/dev/null
   command -v timeout >/dev/null
   if ! test -f "$WORK_DIR/publish/Origin.dll"; then bash "$ROOT/repro/scripts/build-origin.sh"; fi
@@ -50,6 +60,7 @@ start_origin() {
   mkdir "$RUN_DIR/certs"
   # Docker refuses to bind an occupied port. Existing containers are never removed.
   ORIGIN_ID=$(docker run -d --label org.example.mldsa-repro=true --read-only --tmpfs /tmp \
+    "${openssl_options[@]}" \
     --cpus=1 --memory=512m --user "$(id -u):$(id -g)" \
     -e DOTNET_CLI_HOME=/tmp -e REPRO_CERT_DIR=/work/certs \
     -p "127.0.0.1:$ORIGIN_PORT:8443" -v "$WORK_DIR/publish:/app:ro" -v "$RUN_DIR:/work" \
@@ -77,4 +88,27 @@ openssl_controls() {
   test "$status" -ne 0
   grep -q 'alert handshake failure' "$RUN_DIR/openssl-rsa-only.log"
   printf 'PASS OpenSSL: verified ML-DSA succeeds; RSA-only signatures are rejected.\n'
+}
+
+# Keep ML-DSA authentication constant and change only the client's group.
+# An empty OPENSSL_CONF keeps the server policy out of the test client.
+check_x25519_control() {
+  local policy=$1 status=0 log="$RUN_DIR/openssl-x25519.log"
+  timeout 10 docker exec -i -e OPENSSL_CONF= "$ORIGIN_ID" openssl s_client \
+    -connect 127.0.0.1:8443 -servername origin.example.test -verify_hostname origin.example.test \
+    -verify_return_error -CAfile /work/certs/root.pem -groups X25519 \
+    -sigalgs mldsa65 -tls1_3 -brief </dev/null >"$log" 2>&1 || status=$?
+  if [[ $policy == hybrid-only ]]; then
+    if (( status == 0 )) || ! grep -q 'alert handshake failure' "$log"; then
+      echo 'FAIL hybrid-only Kestrel: expected a TLS handshake rejection for X25519 alone.' >&2
+      return 1
+    fi
+    echo 'PASS hybrid-only Kestrel rejected X25519 alone.'
+  else
+    if (( status != 0 )) || ! grep -q 'Verification: OK' "$log" || ! grep -q 'Signature type: mldsa65' "$log"; then
+      echo 'FAIL default Kestrel: expected a verified ML-DSA-65 handshake with X25519.' >&2
+      return 1
+    fi
+    echo 'PASS default Kestrel accepted X25519 alone with ML-DSA-65 authentication.'
+  fi
 }

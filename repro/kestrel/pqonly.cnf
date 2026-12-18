@@ -1,0 +1,11 @@
+openssl_conf = init
+
+[init]
+ssl_conf = defaults
+
+[defaults]
+system_default = pq_only
+
+[pq_only]
+MinProtocol = TLSv1.3
+Groups = X25519MLKEM768

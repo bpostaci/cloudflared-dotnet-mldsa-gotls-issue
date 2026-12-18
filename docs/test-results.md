@@ -1,6 +1,13 @@
 # Test results and limits
 
-**The official [cloudflared 2026.12.2 Linux amd64 binary](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) reached the ML-DSA-65-only Kestrel origin with verification enabled.** All four GETs across two public Quick Tunnel runs returned HTTP 200. The 2026.12.0 baseline returned HTTP 502.
+**The official [cloudflared 2026.12.2 Linux amd64 binary](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) reached the ML-DSA-65-only Kestrel origin with verification enabled.** The 2026.12.0 baseline returned HTTP 502.
+
+| Experiment on 17 December 2026 | Public GETs | Evidence |
+|---|---|---|
+| Release retest without `--pq` | 4/4 HTTP 200 | [Exact responses and request counters](../evidence/release-2026.12.2.json) |
+| Separate `--pq` comparison of two Kestrel group policies | 4/4 HTTP 200 | [Handshake selections and negative controls](../evidence/pq-2026.12.2.json) |
+
+The [`--pq` follow-up](pq-quick-tunnel.md) recorded two edge and four Kestrel handshakes. All selected `X25519MLKEM768`. A separate client offering only classical X25519 succeeded against the default listener and failed against the listener using [the restricted OpenSSL configuration](../repro/kestrel/pqonly.cnf).
 
 ## Quick Tunnel retest on 17 December 2026
 
@@ -102,4 +109,4 @@ See the fixture validation record for exactly which public scripts were executed
 
 ## Limits of the conclusion
 
-The release result covers the tested Linux amd64 binary and Kestrel's incoming TLS connection. Other platforms, independently compiled binaries, YARP routing and the signature algorithms on Cloudflare's other TLS connections require separate verification.
+The release retest covers the tested Linux amd64 binary and Kestrel's incoming TLS connection. The separate [`--pq` report](pq-quick-tunnel.md) also covers the connector's edge tunnel. Other platforms, independently compiled binaries, YARP routing and the visitor-to-edge TLS connection require separate verification.

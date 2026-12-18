@@ -68,6 +68,12 @@ In the [release retest](test-results.md#quick-tunnel-retest-on-17-december-2026)
 
 Cloudflare [acknowledged delays in publishing Quick Tunnel DNS records](https://github.com/cloudflare/cloudflared/issues/1835#issuecomment-7813088295). The script waits up to ten minutes for the temporary name and route. If the resolver still returns `NXDOMAIN` when that window expires, the origin handshake remains untested. The script reports an origin 502 immediately.
 
+## Kestrel still accepts X25519 with `--pq`
+
+An ML-DSA certificate authenticates the server. The TLS group controls key exchange. A client can authenticate Kestrel with ML-DSA while negotiating classical X25519. The [`--pq` setting](https://developers.cloudflare.com/tunnel/configuration/#post-quantum-authentication-beta) applies to the edge tunnel.
+
+For the Linux fixture, check that the Kestrel process can read the [complete OpenSSL file](../repro/kestrel/pqonly.cnf) and inherits `OPENSSL_CONF=/etc/pqonly.cnf` at startup. Restart the test process after changing the file. Run [the paired group checks](pq-quick-tunnel.md#verify-the-policy-locally) with a fresh connection. The restricted listener must accept `X25519MLKEM768` and reject `X25519` alone with the same ML-DSA signature offer. A timeout or an unrelated CA error leaves the result inconclusive.
+
 ## Common misleading clues
 
 - `X25519MLKEM768` describes **key exchange**, not the server's signature algorithm. It does not prove ML-DSA authentication.

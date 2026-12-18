@@ -1,17 +1,53 @@
 # ML-DSA TLS handshake failure between cloudflared and ASP.NET Core Kestrel
 
-**Resolved in [cloudflared 2026.12.2](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) for the tested Linux amd64 setup.** On 17 December 2026, all four HTTPS requests across two public Quick Tunnel runs reached an **ML-DSA-65-only ASP.NET Core Kestrel** origin and returned **HTTP 200**. The same scenario with 2026.12.0 returned **HTTP 502**.
+**Resolved in [cloudflared 2026.12.2](https://github.com/cloudflare/cloudflared/releases/tag/2026.12.2) for the tested Linux amd64 setup.** The official release restored verified HTTPS to an **ML-DSA-65-only ASP.NET Core Kestrel** origin. We tested the release first without `--pq`, then measured both TLS connections in [two separate runs with `--pq`](docs/pq-quick-tunnel.md).
 
 | Official Linux amd64 binary | Kestrel on .NET 10 and OpenSSL 3.5.5 | Public response |
 |---|---|---|
 | 2026.12.0 · Go 1.27.4 | TLS handshake failed with `no suitable signature algorithm` | **502** |
-| 2026.12.2 · Go 1.27.5 with Cloudflare's TLS patch | Certificate chain and hostname verified | **200 on 4/4 GETs**, exact body matched |
+| 2026.12.2 · Go 1.27.5 with Cloudflare's TLS patch | Certificate chain and hostname verified | **200 on 4/4 GETs** |
+| 2026.12.2 · `--pq` | Default and hybrid-only Kestrel group policies | **200 on 4/4 additional GETs** |
 
 ## Resolution
 
 Upgrade the connector to the tested official build and keep origin CA and hostname verification enabled. We used the release binary directly with `GODEBUG` unset. Kestrel had no RSA or ECDSA fallback certificate. The same inbound TLS boundary applies to YARP hosted on Kestrel.
 
 [End-to-end results](docs/test-results.md#quick-tunnel-retest-on-17-december-2026) · [Cloudflare fix](https://github.com/cloudflare/cloudflared/commit/70f6284b83f502feb6e735c5998de3ddef5ff1d6) · [Retest reported in #1827](https://github.com/cloudflare/cloudflared/issues/1827#issuecomment-7816523067)
+
+## Prevent classical key exchange fallback on Kestrel
+
+**`--pq` enforces hybrid key exchange between cloudflared and Cloudflare's edge. Kestrel needs its own group policy.** In our tests, cloudflared still offered classical groups to the origin. All six data handshakes selected `X25519MLKEM768`, but the default Kestrel listener also accepted an independent client offering only `X25519` with ML-DSA-65 authentication.
+
+| TLS connection with `--pq` | Server authentication | Negotiated key exchange |
+|---|---|---|
+| cloudflared → Cloudflare edge | ML-DSA-44 | X25519MLKEM768 (2/2) |
+| cloudflared → .NET Kestrel | ML-DSA-65 | X25519MLKEM768 (4/4) |
+
+To reject classical-only key exchange, we mounted the following [`pqonly.cnf`](repro/kestrel/pqonly.cnf) read-only at `/etc/pqonly.cnf` in the Kestrel container and set **`OPENSSL_CONF=/etc/pqonly.cnf` before starting .NET**.
+
+```ini
+openssl_conf = init
+
+[init]
+ssl_conf = defaults
+
+[defaults]
+system_default = pq_only
+
+[pq_only]
+MinProtocol = TLSv1.3
+Groups = X25519MLKEM768
+```
+
+**Keep the group list to that single value.** Adding `X25519` or `P-256` as alternatives permits classical key exchange. The ML-DSA-only certificate chain separately controls server authentication. This process-wide configuration can also affect outbound TLS from the same .NET process.
+
+On Linux x86-64 with Docker, run the positive and negative controls locally without opening a tunnel.
+
+```bash
+bash repro/scripts/check-kestrel-groups.sh
+```
+
+See the [Docker settings, Quick Tunnel commands and measurement limits](docs/pq-quick-tunnel.md) and the [sanitized measurements](evidence/pq-2026.12.2.json). Startup still involved public WebPKI. Visitor-to-edge TLS was outside this test.
 
 ## Symptoms
 

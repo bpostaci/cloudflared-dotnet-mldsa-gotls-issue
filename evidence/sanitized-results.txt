@@ -1,4 +1,12 @@
-Release verification: 2026-12-17
+Quick Tunnel with --pq on 2026-12-17 (separate from the release retest below)
+  Official cloudflared 2026.12.2 Linux amd64, HTTP/2 tunnel, two runs with two HTTP 200 responses each
+  Edge: X25519MLKEM768 on 2/2 handshakes, ML-DSA-44 leaf on both, signature scheme 0x0904 observed on the second
+  Kestrel: X25519MLKEM768 and ML-DSA-65 (0x0905) on 4/4 handshakes
+  X25519-only control with ML-DSA-65: accepted by default, rejected with Groups = X25519MLKEM768
+  Both listeners rejected the RSA-only signature control.
+  Scope, startup events and measurement limits are in ../docs/pq-quick-tunnel.md and pq-2026.12.2.json.
+
+Release verification without --pq: 2026-12-17
   official cloudflared 2026.12.2 Linux amd64 / Go 1.27.5 with Cloudflare's TLS patch
   ASP.NET Core Kestrel 10.0.15 / OpenSSL 3.5.5 / TLS 1.3 / ML-DSA-65 only
   GODEBUG unset, origin CA and hostname verification enabled, no intermediate proxy
